@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lucky Six — Slot Machine</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Oswald:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 0%, #2a0845 0%, #0d001a 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Oswald', sans-serif;
+      padding: 20px;
+    }
+
+    /* Floating light particles */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 20% 30%, rgba(255,215,0,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 80% 10%, rgba(255,215,0,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 50% 80%, rgba(167,139,250,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 10% 70%, rgba(255,215,0,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 90% 60%, rgba(167,139,250,0.3) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .machine {
+      position: relative;
+      z-index: 1;
+      width: min(960px, 100%);
+      background: linear-gradient(160deg, #1e0740 0%, #120228 60%, #1a0535 100%);
+      border-radius: 32px;
+      border: 3px solid #7c3aed;
+      padding: 36px 32px 32px;
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.05) inset,
+        0 0 80px rgba(124, 58, 237, 0.35),
+        0 0 160px rgba(124, 58, 237, 0.15),
+        0 40px 80px rgba(0,0,0,0.8);
+    }
+
+    /* Top light strip */
+    .machine::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 12%; right: 12%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #ffd700, #fff, #ffd700, transparent);
+      border-radius: 0 0 4px 4px;
+      box-shadow: 0 0 20px #ffd700, 0 0 40px #ffd700;
+    }
+
+    .title {
+      text-align: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(0.9rem, 2.2vw, 1.4rem);
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: #ffd700;
+      text-shadow: 0 0 20px rgba(255,215,0,0.7), 0 0 50px rgba(255,215,0,0.3);
+      margin-bottom: 28px;
+    }
+
+    /* ── Reels ── */
+    .reels-wrapper {
+      background: rgba(0,0,0,0.5);
+      border: 2px solid rgba(124,58,237,0.4);
+      border-radius: 20px;
+      padding: 16px 12px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    /* Payline bar across all reels */
+    .reels-wrapper::after {
+      content: 'PAYLINE';
+      position: absolute;
+      right: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #ffd700;
+      font-size: 0.55rem;
+      letter-spacing: 2px;
+      writing-mode: vertical-rl;
+      margin-right: 6px;
+      opacity: 0.5;
+    }
+
+    .reels {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+    }
+
+    .reel {
+      background: linear-gradient(180deg, #08001a 0%, #0f0025 50%, #08001a 100%);
+      border-radius: 12px;
+      border: 2px solid #4c1d95;
+      overflow: hidden;
+      height: 220px;
+      position: relative;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.9), inset 0 0 8px rgba(124,58,237,0.2);
+    }
+
+    /* Payline highlight strip on each reel */
+    .reel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(8,0,26,0.9) 0%,
+        rgba(8,0,26,0.2) 28%,
+        rgba(255,215,0,0.04) 38%,
+        rgba(255,215,0,0.04) 62%,
+        rgba(8,0,26,0.2) 72%,
+        rgba(8,0,26,0.9) 100%
+      );
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Payline gold lines */
+    .reel::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0;
+      top: calc(50% - 37px);
+      height: 74px;
+      border-top: 1px solid rgba(255,215,0,0.35);
+      border-bottom: 1px solid rgba(255,215,0,0.35);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .reel-strip {
+      position: absolute;
+      left: 0; right: 0;
+      display: flex;
+      flex-direction: column;
+      top: 0;
+    }
+
+    .sym {
+      height: 73px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+      user-select: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    .sym.middle {
+      font-size: 2.4rem;
+    }
+
+    /* Spin state — blur the top and bottom symbols */
+    .reel.spinning .sym:not(.middle) {
+      filter: blur(2px);
+      opacity: 0.5;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+
+    .pulls-badge {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.75rem;
+      color: #a78bfa;
+      letter-spacing: 2px;
+      text-align: center;
+      min-width: 90px;
+    }
+
+    .pulls-badge span {
+      display: block;
+      font-size: 1.4rem;
+      color: #c4b5fd;
+      font-weight: 700;
+    }
+
+    .spin-btn {
+      background: linear-gradient(160deg, #7c3aed 0%, #5b21b6 100%);
+      color: #ffd700;
+      border: none;
+      border-radius: 50px;
+      padding: 16px 52px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 4px;
+      cursor: pointer;
+      box-shadow:
+        0 8px 0 #3b0764,
+        0 10px 30px rgba(124,58,237,0.5),
+        0 0 0 1px rgba(255,255,255,0.1) inset;
+      transition: transform 0.08s, box-shadow 0.08s;
+      position: relative;
+      top: 0;
+    }
+
+    .spin-btn:active:not(:disabled) {
+      transform: translateY(5px);
+      box-shadow:
+        0 3px 0 #3b0764,
+        0 5px 15px rgba(124,58,237,0.5),
+        0 0 0 1px rgba(255,255,255,0.1) inset;
+    }
+
+    .spin-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .win-label {
+      min-width: 90px;
+      text-align: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.7rem;
+      letter-spacing: 1px;
+      color: #ffd700;
+      text-shadow: 0 0 10px #ffd700;
+      visibility: hidden;
+    }
+
+    .win-label.show {
+      visibility: visible;
+      animation: flashText 0.6s infinite alternate;
+    }
+
+    @keyframes flashText {
+      from { opacity: 1; text-shadow: 0 0 10px #ffd700, 0 0 30px #ffd700; }
+      to   { opacity: 0.4; text-shadow: none; }
+    }
+
+    /* ── Jackpot ── */
+    .jackpot {
+      background: linear-gradient(145deg, #0a001f, #120030);
+      border: 2px solid #ffd700;
+      border-radius: 18px;
+      padding: 18px 24px 20px;
+      text-align: center;
+      box-shadow:
+        0 0 40px rgba(255,215,0,0.15),
+        0 0 80px rgba(255,215,0,0.07),
+        inset 0 0 40px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,215,0,0.2);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .jackpot::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,215,0,0.6), transparent);
+    }
+
+    .jackpot-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.65rem;
+      letter-spacing: 5px;
+      color: #a78bfa;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .jackpot-amount {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 900;
+      color: #ffd700;
+      text-shadow:
+        0 0 20px rgba(255,215,0,0.8),
+        0 0 50px rgba(255,215,0,0.4);
+      letter-spacing: 2px;
+      transition: color 0.2s;
+    }
+
+    .jackpot-amount.bump {
+      animation: jackpotBump 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    @keyframes jackpotBump {
+      0%   { transform: scale(1);    color: #ffd700; }
+      25%  { transform: scale(1.06); color: #ffffff; text-shadow: 0 0 30px #fff, 0 0 60px #ffd700; }
+      75%  { transform: scale(1.03); color: #ffe566; }
+      100% { transform: scale(1);    color: #ffd700; }
+    }
+
+    .jackpot-increment {
+      position: absolute;
+      top: 12px;
+      right: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.75rem;
+      color: #4ade80;
+      opacity: 0;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .jackpot-increment.show {
+      animation: floatUp 1.2s ease forwards;
+    }
+
+    @keyframes floatUp {
+      0%   { opacity: 1;   transform: translateY(0); }
+      80%  { opacity: 0.8; transform: translateY(-28px); }
+      100% { opacity: 0;   transform: translateY(-36px); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="machine">
+  <div class="title">⚡ Tim's Automation / Fishing Budget ⚡</div>
+
+  <div class="reels-wrapper">
+    <div class="reels" id="reels"></div>
+  </div>
+
+  <div class="controls">
+    <div class="pulls-badge">
+      PULLS<span id="pullCount">0</span>
+    </div>
+    <button class="spin-btn" id="spinBtn" onclick="pull()">PULL</button>
+    <div class="win-label" id="winLabel">🎉 JACKPOT!</div>
+  </div>
+
+  <div class="jackpot">
+    <div class="jackpot-label">Money Saved</div>
+    <div class="jackpot-amount" id="jackpotAmount">£0,000,000.00</div>
+    <div class="jackpot-increment" id="jackpotIncrement"></div>
+  </div>
+</div>
+
+<script>
+  const SYMBOLS = ['🍒','🍋','🍊','🍇','🍉','⭐','💎','🔔','🎰','7️⃣'];
+  const NUM_REELS = 6;
+
+  let jackpot = 0;
+  let pulls = 0;
+  let spinning = false;
+
+  // ── Build reels ──
+  const reelsEl = document.getElementById('reels');
+  const reelEls = [];
+
+  for (let i = 0; i < NUM_REELS; i++) {
+    const reel = document.createElement('div');
+    reel.className = 'reel';
+
+    const strip = document.createElement('div');
+    strip.className = 'reel-strip';
+
+    // 3 visible rows per reel
+    for (let j = 0; j < 3; j++) {
+      const s = document.createElement('div');
+      s.className = j === 1 ? 'sym middle' : 'sym';
+      s.textContent = randSym();
+      strip.appendChild(s);
+    }
+
+    reel.appendChild(strip);
+    reelsEl.appendChild(reel);
+    reelEls.push({ reel, strip });
+  }
+
+  // Initial reel position — vertically centre the strip
+  reelEls.forEach(({ strip }) => {
+    strip.style.top = '73px'; // push strip down so top symbol is above visible area, middle is centred
+  });
+
+  function randSym() {
+    return SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+  }
+
+  function formatJackpot(n) {
+    return '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function pull() {
+    if (spinning) return;
+    spinning = true;
+
+    const btn = document.getElementById('spinBtn');
+    const winLabel = document.getElementById('winLabel');
+    btn.disabled = true;
+    winLabel.classList.remove('show');
+
+    pulls++;
+    document.getElementById('pullCount').textContent = pulls;
+
+    // Increment jackpot
+    const inc = Math.floor(Math.random() * 40001) + 10000;
+    jackpot += inc;
+
+    const amountEl = document.getElementById('jackpotAmount');
+    amountEl.textContent = formatJackpot(jackpot);
+    amountEl.classList.remove('bump');
+    void amountEl.offsetWidth;
+    amountEl.classList.add('bump');
+
+    // Floating +£X label
+    const incEl = document.getElementById('jackpotIncrement');
+    incEl.textContent = '+£' + inc.toLocaleString('en-GB');
+    incEl.classList.remove('show');
+    void incEl.offsetWidth;
+    incEl.classList.add('show');
+
+    const finalSymbols = new Array(NUM_REELS);
+    let done = 0;
+
+    reelEls.forEach(({ reel, strip }, i) => {
+      const syms = strip.children;
+      reel.classList.add('spinning');
+
+      // Rapid spin interval
+      const interval = setInterval(() => {
+        syms[0].textContent = randSym();
+        syms[1].textContent = randSym();
+        syms[2].textContent = randSym();
+      }, 75);
+
+      // Each reel stops 350ms after the previous
+      const stopAt = 1200 + i * 250;
+
+      setTimeout(() => {
+        clearInterval(interval);
+        reel.classList.remove('spinning');
+
+        // Set final result
+        syms[0].textContent = randSym();
+        syms[1].textContent = randSym(); // payline result
+        syms[2].textContent = randSym();
+
+        finalSymbols[i] = syms[1].textContent;
+        done++;
+
+        if (done === NUM_REELS) onComplete(finalSymbols);
+      }, stopAt);
+    });
+  }
+
+  function onComplete(symbols) {
+    spinning = false;
+    document.getElementById('spinBtn').disabled = false;
+
+    // Check jackpot — all 6 match
+    if (symbols.every(s => s === symbols[0])) {
+      const winLabel = document.getElementById('winLabel');
+      winLabel.textContent = `🎉 JACKPOT — ALL ${symbols[0]}!`;
+      winLabel.classList.add('show');
+    }
+  }
+</script>
+
+</body>
+</html>
