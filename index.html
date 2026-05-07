@@ -411,23 +411,7 @@
     pulls++;
     document.getElementById('pullCount').textContent = pulls;
 
-    // Increment jackpot
     const inc = Math.floor(Math.random() * 40001) + 10000;
-    jackpot += inc;
-
-    const amountEl = document.getElementById('jackpotAmount');
-    amountEl.textContent = formatJackpot(jackpot);
-    amountEl.classList.remove('bump');
-    void amountEl.offsetWidth;
-    amountEl.classList.add('bump');
-
-    // Floating +£X label
-    const incEl = document.getElementById('jackpotIncrement');
-    incEl.textContent = '+£' + inc.toLocaleString('en-GB');
-    incEl.classList.remove('show');
-    void incEl.offsetWidth;
-    incEl.classList.add('show');
-
     const finalSymbols = new Array(NUM_REELS);
     let done = 0;
 
@@ -457,14 +441,28 @@
         finalSymbols[i] = syms[1].textContent;
         done++;
 
-        if (done === NUM_REELS) onComplete(finalSymbols);
+        if (done === NUM_REELS) onComplete(finalSymbols, inc);
       }, stopAt);
     });
   }
 
-  function onComplete(symbols) {
+  function onComplete(symbols, inc) {
     spinning = false;
     document.getElementById('spinBtn').disabled = false;
+
+    // Update jackpot now that rolling is complete
+    jackpot += inc;
+    const amountEl = document.getElementById('jackpotAmount');
+    amountEl.textContent = formatJackpot(jackpot);
+    amountEl.classList.remove('bump');
+    void amountEl.offsetWidth;
+    amountEl.classList.add('bump');
+
+    const incEl = document.getElementById('jackpotIncrement');
+    incEl.textContent = '+£' + inc.toLocaleString('en-GB');
+    incEl.classList.remove('show');
+    void incEl.offsetWidth;
+    incEl.classList.add('show');
 
     // Check jackpot — all 6 match
     if (symbols.every(s => s === symbols[0])) {
